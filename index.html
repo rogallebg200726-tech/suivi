@@ -1,0 +1,917 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0D12">
+<title>Suivi 100 — Habitudes</title>
+<style>
+:root{
+  --bg:#0B0D12;
+  --surface:#141821;
+  --surface2:#1B2130;
+  --border:#252D3E;
+  --text:#E9EDF5;
+  --muted:#8B94A8;
+  --accent:#FFB224;
+  --green:#38D47C;
+  --orange:#FFA03C;
+  --red:#F4564E;
+  --blue:#5B8DEF;
+  --violet:#B57DFF;
+  --radius:16px;
+  --mono:"SF Mono",ui-monospace,"Cascadia Mono","Roboto Mono",Menlo,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html{font-size:16px}
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--sans);
+  line-height:1.45;
+  min-height:100dvh;
+  padding-bottom:calc(78px + env(safe-area-inset-bottom));
+}
+main{max-width:560px;margin:0 auto;padding:16px 16px 24px}
+h1{font-size:1.05rem;font-weight:700;letter-spacing:.02em}
+h2{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:26px 0 10px}
+.screen{display:none}
+.screen.active{display:block;animation:fadein .18s ease}
+@keyframes fadein{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---------- En-tête ---------- */
+.topbar{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:14px}
+.topbar .date{color:var(--muted);font-size:.85rem;text-transform:capitalize}
+
+/* ---------- Jauge chrono ---------- */
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;margin:6px 0 4px}
+.gauge{position:relative;width:216px;height:216px}
+.gauge svg{width:100%;height:100%;display:block}
+.gauge .num{
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+.gauge .num .val{
+  font-family:var(--mono);font-variant-numeric:tabular-nums;
+  font-size:3.6rem;font-weight:800;line-height:1;letter-spacing:-.02em;
+  transition:color .3s ease;
+}
+.gauge .num .sub{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.14em;margin-top:6px}
+.arc{transition:stroke-dashoffset .45s cubic-bezier(.2,.8,.2,1),stroke .3s ease}
+.lvl-red{color:var(--red)} .lvl-orange{color:var(--orange)} .lvl-green{color:var(--green)}
+
+/* ---------- Cartes / listes ---------- */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+.dom-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.dom-dot{width:9px;height:9px;border-radius:50%;flex:none}
+.dom-name{font-weight:700;font-size:.92rem;flex:1}
+.dom-meta{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.78rem;color:var(--muted)}
+.habit{
+  display:flex;align-items:center;gap:12px;width:100%;
+  background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;
+  padding:11px 4px;border-top:1px solid var(--border);
+}
+.habit:first-of-type{border-top:0}
+.habit .box{
+  width:26px;height:26px;flex:none;border-radius:9px;border:2px solid var(--border);
+  display:flex;align-items:center;justify-content:center;transition:background .15s,border-color .15s;
+}
+.habit .box svg{width:15px;height:15px;opacity:0;transform:scale(.5);transition:opacity .15s,transform .15s}
+.habit.done .box{background:var(--green);border-color:var(--green)}
+.habit.done .box svg{opacity:1;transform:scale(1)}
+.habit.done .hname{color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(139,148,168,.55)}
+.habit .hname{flex:1;font-size:.95rem}
+.streak{font-family:var(--mono);font-size:.75rem;color:var(--muted);flex:none}
+.streak.hot{color:var(--accent)}
+
+/* ---------- Objectifs hebdo ---------- */
+.goal{display:flex;align-items:center;gap:12px;padding:11px 4px;border-top:1px solid var(--border)}
+.goal:first-of-type{border-top:0}
+.goal .ginfo{flex:1;min-width:0}
+.goal .gname{font-size:.95rem}
+.goal .gcount{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.78rem;color:var(--muted);margin-top:2px}
+.goal .gcount .ok{color:var(--green)}
+.bar{height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--accent);transition:width .3s ease}
+.bar i.full{background:var(--green)}
+.btn-minus,.btn-plus{
+  flex:none;border-radius:12px;border:1px solid var(--border);background:var(--surface2);
+  color:var(--text);font:inherit;cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.btn-minus{width:34px;height:44px;color:var(--muted);font-size:1.1rem}
+.btn-plus{width:56px;height:44px;font-weight:800;font-size:1.05rem;background:rgba(255,178,36,.12);border-color:rgba(255,178,36,.4);color:var(--accent)}
+.btn-plus:active{transform:scale(.95)}
+
+/* ---------- Semaine ---------- */
+.week-score{display:flex;align-items:center;gap:16px}
+.week-score .big{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:2.9rem;font-weight:800;line-height:1}
+.trend{display:flex;flex-direction:column;gap:2px;font-size:.85rem}
+.trend .delta{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700}
+.trend .lbl{color:var(--muted);font-size:.75rem}
+.up{color:var(--green)} .down{color:var(--red)} .flat{color:var(--muted)}
+.statline{display:flex;justify-content:space-between;font-size:.85rem;color:var(--muted);padding:8px 2px;border-top:1px solid var(--border)}
+.statline b{color:var(--text);font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700}
+.domrow{padding:9px 2px;border-top:1px solid var(--border)}
+.domrow:first-of-type{border-top:0}
+.domrow .top{display:flex;align-items:center;gap:8px;font-size:.88rem}
+.domrow .top .pct{margin-left:auto;font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700}
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:14px;font-size:.72rem;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+
+/* ---------- Historique ---------- */
+table{width:100%;border-collapse:collapse;font-size:.86rem}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;padding:8px 4px;border-bottom:1px solid var(--border)}
+td{padding:10px 4px;border-bottom:1px solid var(--border);font-family:var(--mono);font-variant-numeric:tabular-nums}
+td:first-child{font-family:var(--sans)}
+tr:last-child td{border-bottom:0}
+.empty{color:var(--muted);font-size:.88rem;text-align:center;padding:26px 10px}
+
+/* ---------- Réglages ---------- */
+.set-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--border)}
+.set-row:first-of-type{border-top:0}
+input[type=text],input[type=number],select{
+  background:var(--surface2);border:1px solid var(--border);border-radius:10px;
+  color:var(--text);font:inherit;font-size:.9rem;padding:9px 10px;min-width:0;
+}
+input[type=text]{flex:1}
+input[type=number]{width:74px;font-family:var(--mono);text-align:center}
+select{flex:1}
+.icon-btn{
+  flex:none;width:38px;height:38px;border-radius:10px;border:1px solid var(--border);
+  background:var(--surface2);color:var(--muted);cursor:pointer;font-size:1rem;
+  display:flex;align-items:center;justify-content:center;
+}
+.icon-btn:hover{color:var(--red);border-color:var(--red)}
+.add-row{display:flex;gap:8px;margin-top:10px}
+.btn{
+  border:1px solid var(--border);background:var(--surface2);color:var(--text);
+  font:inherit;font-weight:600;font-size:.9rem;border-radius:12px;padding:11px 16px;cursor:pointer;
+}
+.btn.primary{background:rgba(255,178,36,.12);border-color:rgba(255,178,36,.4);color:var(--accent)}
+.btn.danger{color:var(--red);border-color:rgba(244,86,78,.4);background:rgba(244,86,78,.08)}
+.btn-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:.78rem;color:var(--muted);margin-top:8px}
+.coef-row{display:flex;align-items:center;gap:10px;padding:8px 0}
+.coef-row label{flex:1;font-size:.9rem}
+
+/* ---------- Onglets ---------- */
+nav{
+  position:fixed;left:0;right:0;bottom:0;z-index:10;
+  background:rgba(17,21,30,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-top:1px solid var(--border);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.tabs{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(4,1fr)}
+.tab{
+  background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:3px;
+  padding:10px 0 8px;font-size:.66rem;font-weight:600;letter-spacing:.03em;
+}
+.tab svg{width:22px;height:22px}
+.tab.active{color:var(--accent)}
+.toast{
+  position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:var(--surface2);border:1px solid var(--border);color:var(--text);
+  padding:10px 16px;border-radius:12px;font-size:.85rem;opacity:0;pointer-events:none;
+  transition:opacity .25s ease;z-index:20;white-space:nowrap;
+}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<main>
+  <!-- ================= AUJOURD'HUI ================= -->
+  <section id="screen-today" class="screen active">
+    <div class="topbar">
+      <h1>Aujourd'hui</h1>
+      <span class="date" id="today-date"></span>
+    </div>
+    <div class="gauge-wrap">
+      <div class="gauge">
+        <svg viewBox="0 0 220 220" id="gauge-svg" aria-hidden="true"></svg>
+        <div class="num">
+          <span class="val" id="gauge-val">0</span>
+          <span class="sub">Score du jour / 100</span>
+        </div>
+      </div>
+    </div>
+    <h2>Habitudes du jour</h2>
+    <div id="today-habits"></div>
+    <h2>Objectifs de la semaine</h2>
+    <div class="card" id="today-goals"></div>
+  </section>
+
+  <!-- ================= SEMAINE ================= -->
+  <section id="screen-week" class="screen">
+    <div class="topbar">
+      <h1>Semaine</h1>
+      <span class="date" id="week-range"></span>
+    </div>
+    <div class="card" id="week-summary"></div>
+    <h2>Jours de la semaine</h2>
+    <div class="card chart" id="week-days-chart"></div>
+    <h2>Par domaine</h2>
+    <div class="card" id="week-domains"></div>
+    <h2>Objectifs hebdo</h2>
+    <div class="card" id="week-goals"></div>
+  </section>
+
+  <!-- ================= HISTORIQUE ================= -->
+  <section id="screen-history" class="screen">
+    <div class="topbar"><h1>Historique</h1></div>
+    <div class="card chart" id="history-chart"></div>
+    <h2>Semaines passées</h2>
+    <div class="card" id="history-table"></div>
+  </section>
+
+  <!-- ================= RÉGLAGES ================= -->
+  <section id="screen-settings" class="screen">
+    <div class="topbar"><h1>Réglages</h1></div>
+
+    <h2>Domaines et poids</h2>
+    <div class="card">
+      <div id="set-domains"></div>
+      <div class="add-row">
+        <input type="text" id="new-dom-name" placeholder="Nouveau domaine">
+        <input type="number" id="new-dom-weight" placeholder="Poids" min="0" step="1" value="10">
+        <button class="btn primary" id="add-dom">Ajouter</button>
+      </div>
+      <p class="hint" id="weight-sum"></p>
+    </div>
+
+    <h2>Habitudes quotidiennes</h2>
+    <div class="card">
+      <div id="set-habits"></div>
+      <div class="add-row">
+        <input type="text" id="new-habit-name" placeholder="Nouvelle habitude">
+      </div>
+      <div class="add-row">
+        <select id="new-habit-dom"></select>
+        <button class="btn primary" id="add-habit">Ajouter</button>
+      </div>
+    </div>
+
+    <h2>Objectifs hebdomadaires</h2>
+    <div class="card">
+      <div id="set-goals"></div>
+      <div class="add-row">
+        <input type="text" id="new-goal-name" placeholder="Nouvel objectif">
+        <input type="number" id="new-goal-target" min="1" step="1" value="1">
+        <button class="btn primary" id="add-goal">Ajouter</button>
+      </div>
+    </div>
+
+    <h2>Score hebdomadaire</h2>
+    <div class="card">
+      <div class="coef-row">
+        <label for="coef-daily">Poids des scores quotidiens</label>
+        <input type="number" id="coef-daily" min="0" max="1" step="0.05">
+      </div>
+      <div class="coef-row">
+        <label for="coef-goals">Poids des objectifs hebdo</label>
+        <input type="number" id="coef-goals" min="0" max="1" step="0.05">
+      </div>
+      <p class="hint">Les deux poids sont normalisés automatiquement s'ils ne font pas 1 au total.</p>
+    </div>
+
+    <h2>Données</h2>
+    <div class="card">
+      <div class="btn-grid">
+        <button class="btn" id="btn-export">Exporter (JSON)</button>
+        <button class="btn" id="btn-import">Importer (JSON)</button>
+      </div>
+      <input type="file" id="import-file" accept="application/json,.json" hidden>
+      <button class="btn danger" id="btn-reset" style="width:100%;margin-top:10px">Réinitialiser toutes les données</button>
+      <p class="hint">Tout est enregistré automatiquement sur cet appareil, à chaque changement.</p>
+    </div>
+  </section>
+</main>
+
+<nav>
+  <div class="tabs">
+    <button class="tab active" data-tab="today">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.1V12a10 10 0 1 1-5.9-9.1"/><path d="M9 11l3 3L22 4"/></svg>
+      Aujourd'hui
+    </button>
+    <button class="tab" data-tab="week">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      Semaine
+    </button>
+    <button class="tab" data-tab="history">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l4-5 4 3 5-7"/></svg>
+      Historique
+    </button>
+    <button class="tab" data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Réglages
+    </button>
+  </div>
+</nav>
+
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* =====================================================
+   Suivi 100 — habitudes quotidiennes + objectifs hebdo
+   Un seul fichier, hors ligne, persistance localStorage
+   ===================================================== */
+
+const STORE_KEY = "suivi100_v1";
+const DOMAIN_COLORS = ["#5B8DEF","#38D47C","#B57DFF","#FFB224","#F4564E","#4DD0E1","#FF8FAB"];
+
+/* ---------- État par défaut ---------- */
+function defaultState(){
+  return {
+    settings:{
+      domains:[
+        {id:"business", name:"Business", weight:35},
+        {id:"physique", name:"Physique", weight:30},
+        {id:"contenu",  name:"Contenu",  weight:20},
+        {id:"mental",   name:"Mental",   weight:15}
+      ],
+      habits:[
+        {id:"h_bloc",     name:"Bloc de travail business (client ou practice/ads)", domainId:"business"},
+        {id:"h_learn",    name:"Apprentissage / formation marketing",               domainId:"business"},
+        {id:"h_course",   name:"Course 2 km du matin",                              domainId:"physique"},
+        {id:"h_nutri",    name:"Nutrition respectée (déficit + macros)",            domainId:"physique"},
+        {id:"h_sommeil",  name:"Couché à l'heure",                                  domainId:"physique"},
+        {id:"h_post",     name:"Post court publié (TikTok / Insta)",                domainId:"contenu"},
+        {id:"h_reveil",   name:"Réveil sans snooze",                                domainId:"mental"}
+      ],
+      goals:[
+        {id:"g_muscu",    name:"Séances muscu (push / pull / legs)", target:5},
+        {id:"g_explo",    name:"Séances explosivité / vitesse",      target:2},
+        {id:"g_prospect", name:"Prospects contactés",                target:20},
+        {id:"g_ytb",      name:"Vidéo YouTube longue",               target:1}
+      ],
+      coefDaily:0.7,
+      coefGoals:0.3
+    },
+    days:{},   // "2026-07-03" -> { habitId:true }
+    weeks:{}   // "2026-06-29" (lundi ISO) -> { goalId:count }
+  };
+}
+
+/* ---------- Persistance ---------- */
+let state;
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw){ state = defaultState(); save(); return; }
+    const parsed = JSON.parse(raw);
+    if(!parsed || !parsed.settings || !Array.isArray(parsed.settings.domains)) throw new Error("format");
+    parsed.days   = parsed.days   || {};
+    parsed.weeks  = parsed.weeks  || {};
+    parsed.settings.habits = parsed.settings.habits || [];
+    parsed.settings.goals  = parsed.settings.goals  || [];
+    if(typeof parsed.settings.coefDaily !== "number") parsed.settings.coefDaily = 0.7;
+    if(typeof parsed.settings.coefGoals !== "number") parsed.settings.coefGoals = 0.3;
+    state = parsed;
+  }catch(e){
+    state = defaultState();
+  }
+}
+function save(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch(e){ toast("Échec de la sauvegarde (stockage plein ?)"); }
+}
+
+/* ---------- Dates ---------- */
+function pad(n){ return String(n).padStart(2,"0"); }
+function isoOf(d){ return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate()); }
+function dateOf(iso){ const [y,m,j]=iso.split("-").map(Number); return new Date(y,m-1,j); }
+function todayISO(){ return isoOf(new Date()); }
+function addDays(iso,n){ const d=dateOf(iso); d.setDate(d.getDate()+n); return isoOf(d); }
+function mondayOf(iso){
+  const d = dateOf(iso);
+  const shift = (d.getDay()+6)%7; // lundi=0 … dimanche=6
+  d.setDate(d.getDate()-shift);
+  return isoOf(d);
+}
+function currentWeekKey(){ return mondayOf(todayISO()); }
+function weekDates(monISO){ return Array.from({length:7},(_,i)=>addDays(monISO,i)); }
+const FMT_LONG  = new Intl.DateTimeFormat("fr-FR",{weekday:"long",day:"numeric",month:"long"});
+const FMT_SHORT = new Intl.DateTimeFormat("fr-FR",{day:"numeric",month:"short"});
+function fmtRange(monISO){
+  return FMT_SHORT.format(dateOf(monISO)) + " – " + FMT_SHORT.format(dateOf(addDays(monISO,6)));
+}
+
+/* ---------- Calcul des scores ---------- */
+function domainColor(domId){
+  const i = state.settings.domains.findIndex(d=>d.id===domId);
+  return DOMAIN_COLORS[(i<0?0:i)%DOMAIN_COLORS.length];
+}
+function habitsOf(domId){ return state.settings.habits.filter(h=>h.domainId===domId); }
+
+/* Taux par domaine pour un jour: {domId: ratio 0..1} — uniquement les domaines applicables */
+function domainRatios(dayISO){
+  const checks = state.days[dayISO] || {};
+  const out = {};
+  for(const dom of state.settings.domains){
+    const hs = habitsOf(dom.id);
+    if(hs.length===0) continue; // domaine vide = non applicable
+    const done = hs.filter(h=>checks[h.id]).length;
+    out[dom.id] = done/hs.length;
+  }
+  return out;
+}
+
+/* Score du jour /100 avec redistribution proportionnelle des poids des domaines vides */
+function dayScore(dayISO){
+  const ratios = domainRatios(dayISO);
+  const doms = state.settings.domains.filter(d=>ratios[d.id]!==undefined);
+  const totalW = doms.reduce((s,d)=>s+ (Number(d.weight)||0),0);
+  if(totalW<=0) return 0;
+  let score = 0;
+  for(const d of doms) score += (Number(d.weight)||0)/totalW*100*ratios[d.id];
+  return Math.round(score);
+}
+
+/* Jours écoulés d'une semaine (au plus jusqu'à aujourd'hui) */
+function elapsedDays(monISO){
+  const t = todayISO();
+  return weekDates(monISO).filter(d=>d<=t);
+}
+
+/* Taux des objectifs hebdo /100 pour une semaine */
+function goalsRate(monISO){
+  const goals = state.settings.goals;
+  if(goals.length===0) return 100; // pas d'objectifs = pas de pénalité
+  const counts = state.weeks[monISO] || {};
+  const sum = goals.reduce((s,g)=>{
+    const target = Math.max(1, Number(g.target)||1);
+    return s + Math.min(1,(counts[g.id]||0)/target);
+  },0);
+  return sum/goals.length*100;
+}
+
+/* Score hebdo /100 */
+function weekScore(monISO){
+  const days = elapsedDays(monISO);
+  if(days.length===0) return null;
+  const avg = days.reduce((s,d)=>s+dayScore(d),0)/days.length;
+  let c1 = Math.max(0, Number(state.settings.coefDaily)||0);
+  let c2 = Math.max(0, Number(state.settings.coefGoals)||0);
+  const tot = c1+c2;
+  if(tot<=0){ c1=0.7; c2=0.3; } else { c1/=tot; c2/=tot; }
+  return Math.round(c1*avg + c2*goalsRate(monISO));
+}
+
+/* Moyenne des taux d'un domaine sur les jours écoulés d'une semaine (0..100) */
+function weekDomainScore(monISO, domId){
+  const days = elapsedDays(monISO);
+  if(days.length===0 || habitsOf(domId).length===0) return null;
+  const sum = days.reduce((s,d)=>{
+    const r = domainRatios(d)[domId];
+    return s + (r===undefined?0:r);
+  },0);
+  return Math.round(sum/days.length*100);
+}
+
+/* Streak: jours consécutifs cochés, se terminant aujourd'hui ou hier */
+function streak(habitId){
+  let n=0, d=todayISO();
+  if(!(state.days[d]&&state.days[d][habitId])) d = addDays(d,-1); // aujourd'hui pas encore fait ne casse pas la série
+  while(state.days[d] && state.days[d][habitId]){ n++; d = addDays(d,-1); }
+  return n;
+}
+
+/* Toutes les semaines (lundis) présentes dans les données, triées */
+function allWeekKeys(){
+  const set = new Set();
+  for(const day of Object.keys(state.days)) set.add(mondayOf(day));
+  for(const wk of Object.keys(state.weeks)) set.add(wk);
+  set.add(currentWeekKey());
+  return [...set].sort();
+}
+/* Semaines archivées = strictement avant la semaine en cours */
+function pastWeekKeys(){
+  const cur = currentWeekKey();
+  return allWeekKeys().filter(k=>k<cur);
+}
+
+function level(score){ return score>=70?"green":(score>=40?"orange":"red"); }
+function levelColor(score){ return getComputedStyle(document.documentElement).getPropertyValue("--"+level(score)).trim(); }
+
+/* ---------- Utilitaires DOM ---------- */
+function $(sel){ return document.querySelector(sel); }
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+let toastTimer;
+function toast(msg){
+  const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer=setTimeout(()=>t.classList.remove("show"),2200);
+}
+function uid(prefix){ return prefix+"_"+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
+
+/* =====================================================
+   ÉCRAN AUJOURD'HUI
+   ===================================================== */
+const TICKS = 44, R = 96, C = 2*Math.PI*R;
+
+function buildGauge(){
+  const svg = $("#gauge-svg");
+  let ticks = "";
+  for(let i=0;i<TICKS;i++){
+    const a = i/TICKS*2*Math.PI - Math.PI/2;
+    const long = i%11===0;
+    const r1 = long?77:81, r2 = 86;
+    const x1=110+r1*Math.cos(a), y1=110+r1*Math.sin(a);
+    const x2=110+r2*Math.cos(a), y2=110+r2*Math.sin(a);
+    ticks += `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#2A3345" stroke-width="${long?2.5:1.5}" stroke-linecap="round"/>`;
+  }
+  svg.innerHTML = `
+    <circle cx="110" cy="110" r="${R}" fill="none" stroke="var(--surface2)" stroke-width="10"/>
+    ${ticks}
+    <circle id="gauge-arc" class="arc" cx="110" cy="110" r="${R}" fill="none" stroke="var(--red)"
+      stroke-width="10" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}"
+      transform="rotate(-90 110 110)"/>`;
+}
+
+function renderGauge(score){
+  const arc = $("#gauge-arc");
+  arc.style.strokeDashoffset = C*(1-score/100);
+  arc.style.stroke = levelColor(score);
+  const val = $("#gauge-val");
+  val.textContent = score;
+  val.className = "val lvl-"+level(score);
+}
+
+function renderToday(){
+  const t = todayISO();
+  $("#today-date").textContent = FMT_LONG.format(new Date());
+  renderGauge(dayScore(t));
+
+  // Habitudes groupées par domaine
+  const checks = state.days[t]||{};
+  const wrap = $("#today-habits");
+  wrap.innerHTML = state.settings.domains.map(dom=>{
+    const hs = habitsOf(dom.id);
+    if(hs.length===0) return "";
+    const done = hs.filter(h=>checks[h.id]).length;
+    const items = hs.map(h=>{
+      const st = streak(h.id);
+      return `<button class="habit ${checks[h.id]?"done":""}" data-habit="${h.id}">
+        <span class="box"><svg viewBox="0 0 24 24" fill="none" stroke="#0B0D12" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span>
+        <span class="hname">${esc(h.name)}</span>
+        <span class="streak ${st>=3?"hot":""}">${st>0?"🔥 "+st+" j":""}</span>
+      </button>`;
+    }).join("");
+    return `<div class="card">
+      <div class="dom-head">
+        <span class="dom-dot" style="background:${domainColor(dom.id)}"></span>
+        <span class="dom-name">${esc(dom.name)}</span>
+        <span class="dom-meta">${done}/${hs.length} · poids ${esc(dom.weight)}</span>
+      </div>${items}</div>`;
+  }).join("") || `<div class="card empty">Aucune habitude. Ajoute-les dans les Réglages.</div>`;
+
+  // Objectifs hebdo
+  const wk = currentWeekKey();
+  const counts = state.weeks[wk]||{};
+  $("#today-goals").innerHTML = state.settings.goals.map(g=>{
+    const n = counts[g.id]||0, target = Math.max(1,Number(g.target)||1);
+    const pct = Math.min(100, n/target*100);
+    return `<div class="goal">
+      <div class="ginfo">
+        <div class="gname">${esc(g.name)}</div>
+        <div class="gcount"><span class="${n>=target?"ok":""}">${n} / ${target}</span> cette semaine</div>
+        <div class="bar"><i class="${n>=target?"full":""}" style="width:${pct}%"></i></div>
+      </div>
+      <button class="btn-minus" data-goal-minus="${g.id}" aria-label="Retirer 1">−</button>
+      <button class="btn-plus" data-goal-plus="${g.id}" aria-label="Ajouter 1">+1</button>
+    </div>`;
+  }).join("") || `<div class="empty">Aucun objectif hebdo. Ajoute-les dans les Réglages.</div>`;
+}
+
+/* =====================================================
+   ÉCRAN SEMAINE
+   ===================================================== */
+function trendHTML(cur, prev){
+  if(prev===null || prev===undefined)
+    return `<div class="trend"><span class="delta flat">—</span><span class="lbl">pas encore de semaine précédente</span></div>`;
+  const diff = cur-prev;
+  const cls = diff>0?"up":(diff<0?"down":"flat");
+  const arrow = diff>0?"▲":(diff<0?"▼":"＝");
+  const pct = prev>0 ? Math.round(diff/prev*1000)/10 : null;
+  const pctTxt = pct===null?"":` (${diff>0?"+":""}${pct} %)`;
+  return `<div class="trend">
+    <span class="delta ${cls}">${arrow} ${diff>0?"+":""}${diff} pts${pctTxt}</span>
+    <span class="lbl">vs semaine dernière (${prev}/100)</span>
+  </div>`;
+}
+
+function renderWeek(){
+  const wk = currentWeekKey();
+  $("#week-range").textContent = fmtRange(wk);
+  const cur = weekScore(wk) ?? 0;
+
+  const past = pastWeekKeys();
+  const prevKey = past.length?past[past.length-1]:null;
+  const prev = prevKey!==null ? weekScore(prevKey) : null;
+
+  const last4 = past.slice(-4).map(weekScore).filter(s=>s!==null);
+  const avg4 = last4.length ? Math.round(last4.reduce((a,b)=>a+b,0)/last4.length) : null;
+
+  $("#week-summary").innerHTML = `
+    <div class="week-score">
+      <span class="big lvl-${level(cur)}">${cur}</span>
+      ${trendHTML(cur,prev)}
+    </div>
+    <div style="margin-top:12px">
+      <div class="statline"><span>Moyenne des 4 dernières semaines</span><b>${avg4===null?"—":avg4+"/100"}</b></div>
+      <div class="statline"><span>Taux des objectifs hebdo</span><b>${Math.round(goalsRate(wk))} %</b></div>
+    </div>`;
+
+  // Mini-graphe des 7 jours
+  const t = todayISO();
+  const labels = ["L","M","M","J","V","S","D"];
+  const W=320,H=120,bw=30,gap=(W-7*bw)/8;
+  let bars="";
+  weekDates(wk).forEach((d,i)=>{
+    const x = gap+i*(bw+gap);
+    const future = d>t;
+    const s = future?0:dayScore(d);
+    const h = Math.max(future?0:3, s/100*84);
+    const col = future ? "var(--surface2)" : levelColor(s);
+    bars += `<rect x="${x}" y="${100-h}" width="${bw}" height="${future?84:h}" rx="6" fill="${future?"var(--surface2)":col}" ${future?'opacity="0.35"':""}/>`;
+    if(!future) bars += `<text x="${x+bw/2}" y="${94-h}" text-anchor="middle" font-size="11" font-weight="700" fill="${col}" font-family="var(--mono)">${s}</text>`;
+    bars += `<text x="${x+bw/2}" y="116" text-anchor="middle" font-size="11" fill="var(--muted)" ${d===t?'font-weight="800" style="fill:var(--accent)"':""}>${labels[i]}</text>`;
+  });
+  $("#week-days-chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Scores des 7 jours">${bars}</svg>`;
+
+  // Décomposition par domaine
+  $("#week-domains").innerHTML = state.settings.domains.map(dom=>{
+    const s = weekDomainScore(wk,dom.id);
+    if(s===null) return "";
+    return `<div class="domrow">
+      <div class="top">
+        <span class="dom-dot" style="background:${domainColor(dom.id)}"></span>
+        <span>${esc(dom.name)}</span>
+        <span class="pct">${s} %</span>
+      </div>
+      <div class="bar"><i style="width:${s}%;background:${domainColor(dom.id)}"></i></div>
+    </div>`;
+  }).join("") || `<div class="empty">Aucun domaine avec des habitudes.</div>`;
+
+  // Objectifs hebdo
+  const counts = state.weeks[wk]||{};
+  $("#week-goals").innerHTML = state.settings.goals.map(g=>{
+    const n=counts[g.id]||0, target=Math.max(1,Number(g.target)||1);
+    const pct=Math.min(100,n/target*100);
+    return `<div class="domrow">
+      <div class="top"><span>${esc(g.name)}</span><span class="pct ${n>=target?"up":""}">${n}/${target}</span></div>
+      <div class="bar"><i class="${n>=target?"full":""}" style="width:${pct}%"></i></div>
+    </div>`;
+  }).join("") || `<div class="empty">Aucun objectif hebdo.</div>`;
+}
+
+/* =====================================================
+   ÉCRAN HISTORIQUE
+   ===================================================== */
+function movingAvg(arr, win){
+  return arr.map((_,i)=>{
+    const slice = arr.slice(Math.max(0,i-win+1), i+1);
+    return slice.reduce((a,b)=>a+b,0)/slice.length;
+  });
+}
+
+function renderHistory(){
+  const keys = pastWeekKeys();
+  const chart = $("#history-chart");
+  const table = $("#history-table");
+
+  if(keys.length===0){
+    chart.innerHTML = `<div class="empty">L'historique se remplit automatiquement à chaque fin de semaine.<br>Ta première semaine est en cours.</div>`;
+    table.innerHTML = `<div class="empty">Aucune semaine archivée pour l'instant.</div>`;
+    return;
+  }
+
+  const scores = keys.map(k=>weekScore(k)??0);
+  const ma = movingAvg(scores,3);
+
+  // Graphe barres + moyenne mobile
+  const W=340,H=150,padL=8,padB=22,plotH=H-padB-8;
+  const n=scores.length;
+  const bw=Math.min(30,(W-padL*2)/n*0.62);
+  const step=(W-padL*2)/n;
+  let bars="",pts=[];
+  scores.forEach((s,i)=>{
+    const x=padL+i*step+step/2;
+    const h=Math.max(3,s/100*plotH);
+    bars+=`<rect x="${x-bw/2}" y="${8+plotH-h}" width="${bw}" height="${h}" rx="5" fill="${levelColor(s)}" opacity="0.85"/>`;
+    pts.push(`${x},${8+plotH-ma[i]/100*plotH}`);
+    if(n<=10 || i%2===0 || i===n-1)
+      bars+=`<text x="${x}" y="${H-6}" text-anchor="middle" font-size="9" fill="var(--muted)">${FMT_SHORT.format(dateOf(keys[i]))}</text>`;
+  });
+  chart.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Historique des scores hebdomadaires">
+    ${bars}
+    <polyline points="${pts.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="legend"><span><i style="background:var(--green)"></i>Score hebdo</span><span><i style="background:var(--accent)"></i>Moyenne mobile (3 sem.)</span></div>`;
+
+  // Tableau (récent en premier)
+  const rows = keys.map((k,i)=>({k,score:scores[i],goals:Math.round(goalsRate(k))})).reverse();
+  table.innerHTML = `<table>
+    <thead><tr><th>Semaine du</th><th>Score</th><th>Objectifs</th><th>Tendance</th></tr></thead>
+    <tbody>${rows.map((r,idx)=>{
+      const older = rows[idx+1];
+      let tr = "—", cls="flat";
+      if(older){ const d=r.score-older.score; tr = (d>0?"▲ +":d<0?"▼ ":"＝ ")+(d===0?"":d)+(d===0?"":" pts"); cls = d>0?"up":(d<0?"down":"flat"); }
+      return `<tr><td>${FMT_SHORT.format(dateOf(r.k))}</td><td class="lvl-${level(r.score)}"><b>${r.score}</b>/100</td><td>${r.goals} %</td><td class="${cls}">${tr}</td></tr>`;
+    }).join("")}</tbody></table>`;
+}
+
+/* =====================================================
+   ÉCRAN RÉGLAGES
+   ===================================================== */
+function renderSettings(){
+  const s = state.settings;
+
+  // Domaines
+  $("#set-domains").innerHTML = s.domains.map(d=>`
+    <div class="set-row">
+      <span class="dom-dot" style="background:${domainColor(d.id)}"></span>
+      <input type="text" value="${esc(d.name)}" data-dom-name="${d.id}">
+      <input type="number" value="${esc(d.weight)}" min="0" step="1" data-dom-weight="${d.id}">
+      <button class="icon-btn" data-dom-del="${d.id}" aria-label="Supprimer le domaine">✕</button>
+    </div>`).join("");
+  const sum = s.domains.reduce((a,d)=>a+(Number(d.weight)||0),0);
+  $("#weight-sum").innerHTML = `Somme des poids : <b style="color:${sum===100?"var(--green)":"var(--orange)"}">${sum}</b>${sum===100?"":" — pas grave, le score est normalisé automatiquement."}`;
+
+  // Habitudes
+  $("#set-habits").innerHTML = s.habits.map(h=>`
+    <div class="set-row">
+      <input type="text" value="${esc(h.name)}" data-habit-name="${h.id}">
+      <select data-habit-dom="${h.id}">
+        ${s.domains.map(d=>`<option value="${d.id}" ${d.id===h.domainId?"selected":""}>${esc(d.name)}</option>`).join("")}
+      </select>
+      <button class="icon-btn" data-habit-del="${h.id}" aria-label="Supprimer l'habitude">✕</button>
+    </div>`).join("") || `<div class="empty">Aucune habitude.</div>`;
+  $("#new-habit-dom").innerHTML = s.domains.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join("");
+
+  // Objectifs
+  $("#set-goals").innerHTML = s.goals.map(g=>`
+    <div class="set-row">
+      <input type="text" value="${esc(g.name)}" data-goal-name="${g.id}">
+      <input type="number" value="${esc(g.target)}" min="1" step="1" data-goal-target="${g.id}">
+      <button class="icon-btn" data-goal-del="${g.id}" aria-label="Supprimer l'objectif">✕</button>
+    </div>`).join("") || `<div class="empty">Aucun objectif.</div>`;
+
+  // Coefficients
+  $("#coef-daily").value = s.coefDaily;
+  $("#coef-goals").value = s.coefGoals;
+}
+
+/* =====================================================
+   ÉVÉNEMENTS
+   ===================================================== */
+function refresh(){ renderToday(); renderWeek(); renderHistory(); }
+
+document.addEventListener("click", e=>{
+  const el = e.target.closest("[data-habit],[data-goal-plus],[data-goal-minus],[data-dom-del],[data-habit-del],[data-goal-del],.tab");
+  if(!el) return;
+
+  // Onglets
+  if(el.classList.contains("tab")){
+    document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active",t===el));
+    document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+    $("#screen-"+el.dataset.tab).classList.add("active");
+    if(el.dataset.tab==="today") renderToday();
+    if(el.dataset.tab==="week") renderWeek();
+    if(el.dataset.tab==="history") renderHistory();
+    if(el.dataset.tab==="settings") renderSettings();
+    window.scrollTo({top:0});
+    return;
+  }
+
+  // Cocher / décocher une habitude
+  if(el.dataset.habit){
+    const t = todayISO();
+    state.days[t] = state.days[t] || {};
+    if(state.days[t][el.dataset.habit]) delete state.days[t][el.dataset.habit];
+    else state.days[t][el.dataset.habit] = true;
+    save(); renderToday(); return;
+  }
+
+  // +1 / −1 objectif
+  if(el.dataset.goalPlus || el.dataset.goalMinus){
+    const id = el.dataset.goalPlus || el.dataset.goalMinus;
+    const wk = currentWeekKey();
+    state.weeks[wk] = state.weeks[wk] || {};
+    const cur = state.weeks[wk][id]||0;
+    state.weeks[wk][id] = Math.max(0, cur + (el.dataset.goalPlus?1:-1));
+    save(); renderToday(); return;
+  }
+
+  // Suppressions (Réglages)
+  if(el.dataset.domDel){
+    const id = el.dataset.domDel;
+    if(habitsOf(id).length>0){ toast("Déplace d'abord les habitudes de ce domaine."); return; }
+    if(!confirm("Supprimer ce domaine ?")) return;
+    state.settings.domains = state.settings.domains.filter(d=>d.id!==id);
+    save(); renderSettings(); return;
+  }
+  if(el.dataset.habitDel){
+    if(!confirm("Supprimer cette habitude ? Son historique de coches sera ignoré.")) return;
+    state.settings.habits = state.settings.habits.filter(h=>h.id!==el.dataset.habitDel);
+    save(); renderSettings(); return;
+  }
+  if(el.dataset.goalDel){
+    if(!confirm("Supprimer cet objectif ?")) return;
+    state.settings.goals = state.settings.goals.filter(g=>g.id!==el.dataset.goalDel);
+    save(); renderSettings(); return;
+  }
+});
+
+/* Éditions dans les Réglages (délégation sur change) */
+document.addEventListener("change", e=>{
+  const el = e.target;
+  const s = state.settings;
+  if(el.dataset.domName){ const d=s.domains.find(x=>x.id===el.dataset.domName); if(d){d.name=el.value.trim()||d.name; save();} }
+  if(el.dataset.domWeight){ const d=s.domains.find(x=>x.id===el.dataset.domWeight); if(d){d.weight=Math.max(0,Number(el.value)||0); save(); renderSettings();} }
+  if(el.dataset.habitName){ const h=s.habits.find(x=>x.id===el.dataset.habitName); if(h){h.name=el.value.trim()||h.name; save();} }
+  if(el.dataset.habitDom){ const h=s.habits.find(x=>x.id===el.dataset.habitDom); if(h){h.domainId=el.value; save();} }
+  if(el.dataset.goalName){ const g=s.goals.find(x=>x.id===el.dataset.goalName); if(g){g.name=el.value.trim()||g.name; save();} }
+  if(el.dataset.goalTarget){ const g=s.goals.find(x=>x.id===el.dataset.goalTarget); if(g){g.target=Math.max(1,Math.round(Number(el.value)||1)); save(); renderSettings();} }
+  if(el.id==="coef-daily"){ s.coefDaily=Math.max(0,Math.min(1,Number(el.value)||0)); save(); }
+  if(el.id==="coef-goals"){ s.coefGoals=Math.max(0,Math.min(1,Number(el.value)||0)); save(); }
+});
+
+/* Ajouts */
+$("#add-dom").addEventListener("click", ()=>{
+  const name = $("#new-dom-name").value.trim();
+  if(!name){ toast("Donne un nom au domaine."); return; }
+  state.settings.domains.push({id:uid("d"), name, weight:Math.max(0,Number($("#new-dom-weight").value)||10)});
+  $("#new-dom-name").value=""; save(); renderSettings();
+});
+$("#add-habit").addEventListener("click", ()=>{
+  const name = $("#new-habit-name").value.trim();
+  const dom = $("#new-habit-dom").value;
+  if(!name){ toast("Donne un nom à l'habitude."); return; }
+  if(!dom){ toast("Crée d'abord un domaine."); return; }
+  state.settings.habits.push({id:uid("h"), name, domainId:dom});
+  $("#new-habit-name").value=""; save(); renderSettings();
+});
+$("#add-goal").addEventListener("click", ()=>{
+  const name = $("#new-goal-name").value.trim();
+  if(!name){ toast("Donne un nom à l'objectif."); return; }
+  state.settings.goals.push({id:uid("g"), name, target:Math.max(1,Math.round(Number($("#new-goal-target").value)||1))});
+  $("#new-goal-name").value=""; save(); renderSettings();
+});
+
+/* Export / Import / Reset */
+$("#btn-export").addEventListener("click", ()=>{
+  const blob = new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "suivi-habitudes-"+todayISO()+".json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast("Export téléchargé.");
+});
+$("#btn-import").addEventListener("click", ()=> $("#import-file").click());
+$("#import-file").addEventListener("change", e=>{
+  const f = e.target.files[0];
+  if(!f) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const data = JSON.parse(reader.result);
+      if(!data || !data.settings || !Array.isArray(data.settings.domains)) throw new Error("format");
+      if(!confirm("Remplacer toutes les données actuelles par ce fichier ?")) return;
+      state = data;
+      state.days = state.days||{}; state.weeks = state.weeks||{};
+      save(); refresh(); renderSettings();
+      toast("Import réussi.");
+    }catch(err){ toast("Fichier invalide : import annulé."); }
+    e.target.value="";
+  };
+  reader.readAsText(f);
+});
+$("#btn-reset").addEventListener("click", ()=>{
+  if(!confirm("Tout effacer ? Cette action est définitive. Pense à exporter avant.")) return;
+  if(!confirm("Dernière confirmation : supprimer toutes les données ?")) return;
+  state = defaultState(); save(); refresh(); renderSettings();
+  toast("Données réinitialisées.");
+});
+
+/* Rafraîchir au retour sur l'app (changement de jour / de semaine) */
+let lastDay = todayISO();
+document.addEventListener("visibilitychange", ()=>{
+  if(document.visibilityState==="visible" && todayISO()!==lastDay){
+    lastDay = todayISO();
+    refresh();
+  }
+});
+
+/* ---------- Démarrage ---------- */
+load();
+buildGauge();
+refresh();
+renderSettings();
+</script>
+</body>
+</html>
